@@ -1,0 +1,12 @@
+services:
+  real:
+    networks: [default, source]
+    environment:
+      QABAS_HOST: operational
+      QABAS_PORT: "5432"
+      QABAS_DB: qabas
+      QABAS_ZONE: UTC
+networks:
+  source:
+    external: true
+    name: qabas-campus-source

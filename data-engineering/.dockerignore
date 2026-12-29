@@ -1,0 +1,12 @@
+*
+!requirements.txt
+!src/
+!src/**
+!tests/
+!tests/**
+!dags/
+!dags/**
+!sql/
+!sql/**
+**/__pycache__/
+!pytest.ini

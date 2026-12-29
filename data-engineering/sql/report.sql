@@ -1,0 +1,12 @@
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT * FROM current_batch;
+SELECT source,count(*) total,count(*) FILTER(WHERE deleted_at IS NOT NULL) deleted FROM fact_complaint GROUP BY 1;
+SELECT source,count(*) events FROM fact_complaint_event GROUP BY 1;
+SELECT * FROM v_service;
+SELECT * FROM v_monthly ORDER BY source,month_start,course_id,status LIMIT 12;
+SELECT * FROM v_daily ORDER BY source,created_day LIMIT 5;
+SELECT * FROM v_enrollment ORDER BY source,course_id LIMIT 11;
+SELECT * FROM v_categories ORDER BY source,category_id;
+SELECT * FROM v_urgency ORDER BY source,urgency;
+SELECT source,complaint_id,status,urgency,created_at,first_resolved_at,deleted_at FROM fact_complaint WHERE complaint_id<=6 ORDER BY source,complaint_id;
+COMMIT;

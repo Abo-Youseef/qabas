@@ -1,0 +1,7 @@
+pyspark==4.0.1
+py4j==0.10.9.9
+deltalake==1.2.1
+pyarrow==21.0.0
+psycopg[binary]==3.2.10
+pytest==8.4.2
+psutil==7.1.0

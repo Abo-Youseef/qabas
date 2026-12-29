@@ -1,0 +1,89 @@
+name: qabas-analytics
+x-db: &database
+  image: postgres:16.8-bookworm
+  environment:
+    POSTGRES_PASSWORD: ${ADMIN_PASSWORD:?}
+    SEED_PASSWORD: ${SEED_PASSWORD:?}
+    READER_PASSWORD: ${READER_PASSWORD:?}
+    LOADER_PASSWORD: ${LOADER_PASSWORD:?}
+    BI_PASSWORD: ${BI_PASSWORD:?}
+  volumes:
+    - ./sql:/setup:ro
+    - ./sql/bootstrap.sql:/docker-entrypoint-initdb.d/10-setup.sql:ro
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d qa_reporting"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+x-worker: &worker
+  build:
+    context: .
+    target: runtime
+  image: qabas-analytics-local:1
+  environment: &loader
+    READER_PASSWORD: ${READER_PASSWORD:?}
+    LOADER_PASSWORD: ${LOADER_PASSWORD:?}
+    HMAC_KEY: ${HMAC_KEY:?}
+  volumes: [lake:/lake]
+  depends_on:
+    db:
+      condition: service_healthy
+services:
+  worker:
+    <<: *worker
+    environment:
+      <<: *loader
+      SEED_PASSWORD: ${SEED_PASSWORD:?}
+      BI_PASSWORD: ${BI_PASSWORD:?}
+  real:
+    <<: *worker
+    profiles: [qabas]
+    environment:
+      LOADER_PASSWORD: ${LOADER_PASSWORD:?}
+      HMAC_KEY: ${HMAC_KEY:?}
+      QABAS_DB: ${QABAS_DB:-qabas}
+      QABAS_ZONE: ${QABAS_ZONE:-}
+      QABAS_PASSWORD: ${QABAS_PASSWORD:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    command: ["qabas"]
+  airflow:
+    <<: *worker
+    profiles: [airflow]
+    build:
+      context: .
+      target: orchestrator
+    image: qabas-analytics-airflow:1
+    environment:
+      <<: *loader
+      BI_PASSWORD: ${BI_PASSWORD:?}
+    volumes: [lake:/lake, airflowdata:/airflow]
+  tests:
+    <<: *worker
+    profiles: [check]
+    depends_on:
+      checkdb:
+        condition: service_healthy
+    environment:
+      <<: *loader
+      SEED_PASSWORD: ${SEED_PASSWORD:?}
+      BI_PASSWORD: ${BI_PASSWORD:?}
+      DB_HOST: checkdb
+      QA_TEST: "1"
+      LAKE: /tmp/qa-test
+    volumes: []
+    entrypoint: ["python","-m","pytest","-q","-p","no:cacheprovider","--tb=short","tests"]
+  db:
+    <<: *database
+    ports: ["127.0.0.1:${ANALYTICS_PORT:-55432}:5432"]
+    volumes:
+      - ./sql:/setup:ro
+      - ./sql/bootstrap.sql:/docker-entrypoint-initdb.d/10-setup.sql:ro
+      - pgdata:/var/lib/postgresql/data
+  checkdb:
+    <<: *database
+    profiles: [check]
+    tmpfs: ["/var/lib/postgresql/data:size=1100m"]
+volumes:
+  pgdata:
+  lake:
+  airflowdata:
